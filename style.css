@@ -1444,6 +1444,7 @@ html.desktop-signpost-layout {
 .winter-village-window {display:none!important;}
 .ocean-background::before {background-size:auto 78%;}
 #phone-explore {
+ display:block;
  position:fixed;top:21px;left:50%;transform:translateX(-50%);z-index:100;
  min-width:138px;min-height:44px;padding:11px 24px;border:1px solid #c5d5ef88;
  border-radius:12px;background:#141d2d;color:#e5eaf3;
