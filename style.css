@@ -1249,7 +1249,7 @@ strong {
     }
     .mobile-owl-toggle {
         position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%);
-        width: 78px; height: 88px; border: 0; border-radius: 50%;
+        width: 90px; height: 110px; border: 0; border-radius: 50%;
         background: transparent; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
     }
     .mobile-owl-toggle:focus-visible { outline: 2px solid #ddc99d; outline-offset: 5px; }
@@ -1259,7 +1259,7 @@ strong {
         color: #ddd0b9; pointer-events: none; text-shadow: 0 1px 4px #070d1b;
     }
     .mobile-owl-panel {
-        position: relative; max-width: 370px; margin: 18px auto 130px;
+        position: relative; max-width: 370px; margin: 18px auto 158px;
         width: calc(100% - 32px); padding: 18px 20px;
         border: 1px solid rgba(207,187,139,0.75); border-radius: 20px;
         background: linear-gradient(135deg, #1a233e, #0c1324 55%, #1a182f);
@@ -1317,4 +1317,177 @@ strong {
         max-width: 100% !important;
         text-align: center !important;
     }
+}
+
+/* December village: the original cloud sky remains above the snowy square. */
+.ocean-background::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: url("assets/december-village-square.webp?v=storybook-christmas-20261206") center bottom / 100% auto no-repeat;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 7%, #000 29%);
+    mask-image: linear-gradient(to bottom, transparent 7%, #000 29%);
+}
+/* A clear view of the cafe: no site text is laid over this panorama. */
+.winter-village-window {
+    height: clamp(300px, 26vw, 420px);
+    margin: 22px 0 42px;
+    background: #080f21 url("assets/december-village-square.webp?v=storybook-christmas-20261206") center bottom / cover no-repeat;
+    border: 1px solid rgba(226, 190, 130, 0.24);
+    border-radius: 20px;
+    box-shadow: 0 12px 32px rgba(3, 7, 16, 0.28);
+    overflow: hidden;
+}
+@media (min-aspect-ratio: 2/1) {
+    .ocean-background::before { background-size: 100% 100%; }
+}
+@media (max-width: 768px), (max-width: 1024px) and (hover: none) and (pointer: coarse) {
+    .ocean-background::before {
+        background-size: auto 78%;
+        -webkit-mask-image: linear-gradient(to bottom, transparent 22%, #000 43%);
+        mask-image: linear-gradient(to bottom, transparent 22%, #000 43%);
+    }
+    .winter-village-window {
+        height: 250px;
+        margin: 18px 0 28px;
+        background-size: auto 155%;
+        border-radius: 16px;
+    }
+}
+
+/* Approved hand-carved navigation: its own desktop gutter, clear of all reading cards. */
+.desktop-signpost { display: none; }
+html.desktop-signpost-layout {
+    --signpost-width: clamp(170px, 14vw, 245px);
+    --signpost-space: calc(var(--signpost-width) + 28px);
+    scroll-padding-top: 24px;
+}
+.desktop-signpost-layout .navbar { display: none; }
+.desktop-signpost-layout .desktop-signpost:not([hidden]) {
+    display: block;
+    position: fixed;
+    right: 12px; bottom: 12px;
+    width: var(--signpost-width);
+    z-index: 20;
+}
+.desktop-signpost svg {
+    display: block; width: 100%; height: auto;
+    max-height: calc(100svh - 24px);
+    pointer-events: none;
+}
+.signpost-link { cursor: pointer !important; outline: none; pointer-events: all; }
+.signpost-link polygon {
+    fill: transparent; stroke: transparent; stroke-width: 4px;
+    pointer-events: all;
+}
+.signpost-link:focus-visible polygon {
+    stroke: #f3eadc; stroke-linejoin: round;
+    vector-effect: non-scaling-stroke; stroke-width: 2px;
+}
+.desktop-signpost-layout .content-wrapper {
+    /* Equal side clearance keeps every reading card centered on the viewport. */
+    width: calc(100% - var(--signpost-space) - var(--signpost-space));
+    max-width: 1200px;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 64px 24px 60px;
+    container-type: inline-size;
+}
+.desktop-signpost-layout .section { scroll-margin-top: 24px; }
+.desktop-signpost-layout .hero-subtitle,
+.desktop-signpost-layout .hero-subtitle:nth-of-type(2) {
+    white-space: normal; text-wrap: balance; max-width: 100%;
+}
+.desktop-signpost-layout .content-wrapper a,
+.desktop-signpost-layout .content-wrapper h3 { overflow-wrap: anywhere; }
+.desktop-signpost-layout .footer {
+    width: calc(100% - var(--signpost-space) - var(--signpost-space));
+    max-width: 1200px;
+    margin-left: auto;
+    margin-right: auto;
+}
+@container (max-width: 900px) {
+    .desktop-signpost-layout .skills-details-grid,
+    .desktop-signpost-layout .extra-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 650px) {
+    .desktop-signpost-layout .skills-details-grid,
+    .desktop-signpost-layout .extra-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 1200px) {
+    .desktop-signpost-layout .skills-details-grid,
+    .desktop-signpost-layout .extra-grid { grid-template-columns: 1fr; }
+}
+
+/* Approved phone layout; desktop rules remain unchanged. */
+.phone-explore,.phone-menu {display:none;}
+@media (max-width:768px), (max-width:1024px) and (hover:none) and (pointer:coarse) {
+.phone-final-layout .navbar {display:none;}
+.mobile-sky-stage {display:block;position:relative;width:100%;height:160px;min-height:0;margin:12px 0 0;z-index:0;pointer-events:none;}
+.mobile-owl-toggle {left:50%;bottom:35px;width:75px;height:100px;pointer-events:auto;}
+.mobile-owl-hint {top:auto;bottom:0;left:0;right:0;width:auto;font-size:11px;line-height:1.5;}
+.mobile-owl-panel {position:absolute;left:0;bottom:145px;top:auto;width:100%;margin:0;pointer-events:auto;}
+.mobile-owl-message {font-size:15px;}
+.content-wrapper {padding-top:120px!important;padding-bottom:100px!important;}
+.hero-section {padding-top:0!important;}
+.hero-title {white-space:nowrap;letter-spacing:-1px;}
+.hero-subtitle {text-shadow:0 2px 6px #030711;}
+.hero-location {margin-top:16px;margin-bottom:12px;text-align:center;}
+.hero-meta-links {padding-left:0;gap:0 10px;justify-content:center;}
+.hero-meta-links .meta-separator {display:none;}
+.hero-meta-links .meta-link {min-height:30px;}
+.degree-explanation-container {margin:0;padding:0 0 4px;}
+.degree-explanation-content {background:rgba(8,15,30,.9);padding:14px;border-radius:12px;}
+.winter-village-window {display:none!important;}
+.ocean-background::before {background-size:auto 78%;}
+#phone-explore {
+ position:fixed;top:21px;left:50%;transform:translateX(-50%);z-index:100;
+ min-width:138px;min-height:44px;padding:11px 24px;border:1px solid #c5d5ef88;
+ border-radius:12px;background:#141d2d;color:#e5eaf3;
+ font:400 14px/1.5 var(--font-sans);letter-spacing:.3px;white-space:nowrap;
+ text-shadow:0 0 7px #cbdcff88,0 0 17px #b4c8ed44;
+ box-shadow:inset 0 0 12px #c5d5f00b,0 0 10px #dce5ff2b,0 0 28px #aac7ff18;
+ cursor:pointer!important;
+}
+#phone-explore::before,#phone-explore::after {content:none!important;}
+#phone-explore[hidden],#phone-menu[hidden] {display:none!important;}
+#phone-menu {
+ display:block;
+ position:fixed;top:22px;left:18px;right:18px;bottom:auto;z-index:110;
+ max-height:calc(100dvh - 44px);overflow-y:auto;overscroll-behavior:contain;
+ padding:23px 24px 20px;border:1px solid #cedaf2a3;border-radius:16px;
+ background:linear-gradient(135deg,#192333,#111a29 65%,#182333);
+ box-shadow:inset 0 0 25px #d2e0ff08,0 0 12px #dce5ff38,0 0 35px #aac7ff26,0 18px 45px #020711b3;
+ scrollbar-width:thin;scrollbar-color:#97a9c2 #141d2d;
+}
+#phone-menu h2 {
+ margin:3px 30px 16px;padding-bottom:18px;text-align:center;
+ border-bottom:1px solid #ccd8f02b;color:#e5eaf3;
+ font:400 19px/1.5 var(--font-sans);letter-spacing:.3px;
+ text-shadow:0 0 8px #dce5ff88,0 0 20px #c1d5ff44;
+}
+#phone-menu-close {
+ position:absolute;right:8px;top:9px;width:44px;height:44px;padding:0;
+ border:0;background:transparent;color:#d4deed;font:400 26px/1 Georgia,serif;
+ text-shadow:0 0 8px #dce5ff55;cursor:pointer!important;
+}
+#phone-menu nav {display:flex;flex-direction:column;gap:2px;}
+#phone-menu a {
+ display:flex;align-items:center;justify-content:center;min-height:45px;padding:10px 4px;
+ border:0;border-radius:7px;background:transparent;text-align:center;
+ color:#dce4ef;font:400 14px/1.5 var(--font-sans);text-decoration:none;
+ text-shadow:0 0 7px #cbdcff77,0 0 15px #b4c8ed33;
+ cursor:pointer!important;
+}
+#phone-menu a:last-child {font-size:12px;}
+#phone-menu a:hover,#phone-menu a:focus-visible {background:#d6e3ff0b;color:#f0f3f9;text-shadow:0 0 8px #dce5ffaa;}
+/* Candlelit gold lettering within the moonlit silver panel. */
+#phone-explore,#phone-menu h2,#phone-menu a {
+ color:#e7c779;
+ text-shadow:0 0 7px #e5bc6066,0 0 17px #d7a74733;
+}
+#phone-menu a:hover,#phone-menu a:focus-visible {
+ color:#f6dfa2;text-shadow:0 0 8px #e9c77799,0 0 18px #d7a74744;
+}
+
 }

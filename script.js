@@ -1,4 +1,170 @@
 document.addEventListener('DOMContentLoaded', () => {
+    // Install approved phone navigation without changing desktop navigation.
+    (function installPhoneNavigation() {
+        const source = document.querySelector('.nav-links');
+        if (!source) return;
+        const coarse = window.matchMedia('(hover: none) and (pointer: coarse)');
+        const phone = () => window.innerWidth <= 768 ||
+            (window.innerWidth <= 1024 && coarse.matches);
+        let trigger, panel, closeButton, open = false;
+        const stage = document.querySelector('.mobile-sky-stage');
+        const location = document.querySelector('.hero-location');
+        let stageMarker;
+        function setOpen(next, restoreFocus = false) {
+            open = Boolean(next && phone());
+            panel.hidden = !open;
+            trigger.hidden = open;
+            trigger.setAttribute('aria-expanded', String(open));
+            if (open) closeButton.focus({preventScroll:true});
+            else if (restoreFocus && phone()) trigger.focus({preventScroll:true});
+        }
+        function create() {
+            trigger = document.createElement('button');
+            trigger.type = 'button'; trigger.id = 'phone-explore';
+            trigger.className = 'phone-explore'; trigger.textContent = 'Explore';
+            trigger.setAttribute('aria-controls','phone-menu');
+            trigger.setAttribute('aria-expanded','false');
+            panel = document.createElement('div');
+            panel.id = 'phone-menu'; panel.className = 'phone-menu'; panel.hidden = true;
+            panel.setAttribute('role','dialog');
+            panel.setAttribute('aria-modal','true');
+            panel.setAttribute('aria-labelledby','phone-menu-title');
+            const title = document.createElement('h2');
+            title.id = 'phone-menu-title'; title.textContent = 'Explore';
+            closeButton = document.createElement('button');
+            closeButton.id = 'phone-menu-close'; closeButton.type = 'button';
+            closeButton.textContent = '×'; closeButton.setAttribute('aria-label','Close navigation');
+            const nav = document.createElement('nav');
+            nav.setAttribute('aria-label','Explore website');
+            source.querySelectorAll('a[href]').forEach(original => {
+                const link = document.createElement('a');
+                link.href = original.getAttribute('href');
+                link.textContent = original.textContent;
+                link.addEventListener('click',() => setOpen(false));
+                nav.append(link);
+            });
+            panel.append(title,closeButton,nav);
+            document.body.append(trigger,panel);
+            trigger.addEventListener('click',() => setOpen(true));
+            closeButton.addEventListener('click',() => setOpen(false,true));
+            document.addEventListener('click',event => {
+                if (open && !panel.contains(event.target) && !trigger.contains(event.target)) setOpen(false);
+            });
+            document.addEventListener('keydown',event => {
+                if (!open) return;
+                if (event.key === 'Escape') {event.preventDefault();setOpen(false,true);}
+                if (event.key === 'Tab') {
+                    const controls = [closeButton,...nav.querySelectorAll('a[href]')];
+                    const first = controls[0], last = controls[controls.length-1];
+                    if (event.shiftKey && document.activeElement === first) {event.preventDefault();last.focus();}
+                    else if (!event.shiftKey && document.activeElement === last) {event.preventDefault();first.focus();}
+                }
+            });
+        }
+        function layout() {
+            const active = phone();
+            document.documentElement.classList.toggle('phone-final-layout',active);
+            if (active && !trigger) create();
+            if (!active && trigger) setOpen(false);
+            if (stage && location) {
+                if (active && !stageMarker) {
+                    stageMarker = document.createComment('Original owl stage position');
+                    stage.before(stageMarker);
+                    location.before(stage);
+                } else if (!active && stageMarker) {
+                    stageMarker.replaceWith(stage);stageMarker = null;
+                }
+            }
+        }
+        window.addEventListener('resize',layout,{passive:true});
+        coarse.addEventListener('change',layout);
+        layout();
+    })();
+
+    // Desktop-only wayfinding.
+    let desktopSignpostActive = false;
+    (function installSignpostNavigation() {
+        const source = document.querySelector('.nav-links');
+        if (!source) return;
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const coarse = window.matchMedia('(hover: none) and (pointer: coarse)');
+        const phone = () => window.innerWidth <= 768 ||
+            (window.innerWidth <= 1024 && coarse.matches);
+        const entries = [
+            ['Summary','index.html#summary','20,292 80,215 475,182 475,337 90,368'],
+            ['Experience','index.html#experience','483,278 890,210 951,290 899,370 485,390'],
+            ['Education','index.html#education','43,454 95,393 488,367 488,519 113,547'],
+            ['Skills','index.html#skills','500,442 867,396 925,474 872,548 502,564'],
+            ['Projects','index.html#projects','52,644 101,578 488,543 488,693 125,720'],
+            ['Awards','index.html#awards','498,615 867,568 925,642 868,717 500,737'],
+            ['Publications','index.html#publications','48,808 109,745 499,715 499,864 101,886'],
+            ['Media','index.html#media','503,798 865,748 915,807 858,873 503,886'],
+            ['Games','games.html','77,975 130,911 479,876 479,1025 149,1047'],
+            ['Daily Nano','daily-nano.html','486,953 888,906 951,970 889,1036 487,1047'],
+            ['Brillouin Zone (BETA!!!)','brillouin-visualizer.html','451,1146 456,1105 898,1059 961,1156 890,1258 454,1267']
+        ];
+        const originals = [...source.querySelectorAll('a[href]')];
+        const root = document.documentElement;
+        let nav = null, ready = false, started = false;
+        function setLayout() {
+            const enabled = ready && !phone();
+            const changed = enabled !== desktopSignpostActive;
+            desktopSignpostActive = enabled;
+            root.classList.toggle('desktop-signpost-layout', enabled);
+            if (nav) nav.hidden = !enabled;
+            if (changed) requestAnimationFrame(() => {
+                window.dispatchEvent(new Event('resize'));
+            });
+            if (!phone() && !started) loadPost();
+        }
+        function loadPost() {
+            started = true;
+            const asset = new URL('assets/carved-navigation-post.webp', document.baseURI).href;
+            const probe = new Image();
+            probe.decoding = 'async';
+            probe.onerror = () => { ready = false; setLayout(); };
+            probe.onload = () => {
+                nav = document.createElement('nav');
+                nav.className = 'desktop-signpost';
+                nav.setAttribute('aria-label','Website navigation');
+                nav.hidden = true;
+                const svg = document.createElementNS(svgNS,'svg');
+                svg.setAttribute('viewBox','0 0 974 1623');
+                svg.setAttribute('preserveAspectRatio','xMaxYMax meet');
+                svg.setAttribute('width','974');
+                svg.setAttribute('height','1623');
+                const art = document.createElementNS(svgNS,'image');
+                art.setAttribute('href',asset);
+                art.setAttribute('width','974');art.setAttribute('height','1623');
+                art.setAttribute('aria-hidden','true');art.setAttribute('pointer-events','none');
+                svg.append(art);
+                for (const [label,fallback,points] of entries) {
+                    const native = originals.find(a => a.textContent.trim() === label);
+                    const link = document.createElementNS(svgNS,'a');
+                    link.setAttribute('href',native ? native.getAttribute('href') : fallback);
+                    link.setAttribute('aria-label',label);
+                    link.setAttribute('tabindex','0');
+                    link.setAttribute('class','signpost-link');
+                    const title = document.createElementNS(svgNS,'title');
+                    title.textContent = label;
+                    const hit = document.createElementNS(svgNS,'polygon');
+                    hit.setAttribute('points',points);
+                    link.append(title,hit);
+                    svg.append(link);
+                }
+                nav.append(svg);
+                const header = source.closest('header');
+                if (header) header.after(nav);
+                else document.body.prepend(nav);
+                ready = true;setLayout();
+            };
+            probe.src = asset;
+        }
+        window.addEventListener('resize',setLayout,{passive:true});
+        coarse.addEventListener('change',setLayout);
+        setLayout();
+    })();
+
     // ==========================================
     // Generic Slider / Carousel Controller
     // ==========================================
@@ -243,7 +409,7 @@ document.addEventListener('DOMContentLoaded', () => {
         let mobileSceneDirty = true;
         let mobileSceneBounds = null;
         let mobileMessage = '';
-        const defaultOwlWhisper = 'Did you know?\nI love experimenting around with different sorts of tea in my spare time: white tea, green tea, black tea, yellow tea, fruit teas, matcha—you name it!\nWhoot fun!';
+        const defaultOwlWhisper = 'Did you know?\nI love experimenting around with different sorts of tea in my spare time: white tea, green tea, black tea, yellow tea, fruit teas, matcha—you name it!\nAnd also coffee. OOOOOH I LOVE COFFEE!\nWhoot fun!';
         function syncMobileOwlText() {
             const text = window.owlDialogueText || defaultOwlWhisper;
             if (mobileOwlMessage && text !== mobileMessage) {
@@ -387,18 +553,29 @@ document.addEventListener('DOMContentLoaded', () => {
                 warm: Math.random() < 0.22
             }));
             stars.forEach(star => {
+                star.skyAlpha = villageSkyAlpha(star.x, star.y);
                 star.sprite = getStarSprite(star.warm, false);
                 star.glintSprite = star.size > 1.6 ? getStarSprite(star.warm, true) : null;
             });
         }
         initStars();
 
+        // The village artwork has an open sky above its roofline. Stars belong there.
+        function villageSkyAlpha(x, y) {
+            const imageHeight = isMobile ? height * 0.78 : Math.min(height, width / 2);
+            const imageWidth = isMobile ? imageHeight * 2 : width;
+            const imageLeft = (width - imageWidth) / 2;
+            const imageX = Math.max(0, Math.min(1, (x - imageLeft) / imageWidth));
+            const roofY = height - imageHeight + imageHeight * (0.17 + 0.12 * Math.sin(Math.PI * imageX));
+            return Math.max(0, Math.min(1, (roofY - y) / (height * 0.07)));
+        }
+
         // Keep the identical star renderer off the scrolling/input thread when supported.
         let starWorker = null;
         let starWorkerReady = false;
         let starLayer = null;
         let starWorkerTimer = 0;
-        const starWorkerData = () => ({width, height, density:dpr,
+        const starWorkerData = () => ({width, height, density:dpr, villageMobile:isMobile,
             stars: stars.map(({x,y,size,phase,period,warm}) => ({x,y,size,phase,period,warm}))});
         function stopStarWorker() {
             starWorkerReady = false;
@@ -412,7 +589,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!('Worker' in window) || !('OffscreenCanvas' in window) ||
                 !canvas.transferControlToOffscreen || !window.createImageBitmap) return;
             try {
-                starWorker = new Worker(new URL('assets/starfield-worker.js', document.baseURI));
+                starWorker = new Worker(new URL('assets/starfield-worker.js?v=winter-20261206', document.baseURI));
                 starWorker.onerror = stopStarWorker;
                 starWorker.onmessage = async ({data}) => {
                     if (data.type === 'failed') { stopStarWorker(); return; }
@@ -461,29 +638,29 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         startStarWorker();
 
-        // Track wind-blown silhouette leaves
-        let leaves = [];
-        // Track wand sparkles
+        // Sparse, time-based snowfall: no blur, no per-frame particle allocations.
+        let snowflakes = [];
         let wandSparkles = [];
-        function initLeaves() {
-            leaves = [];
-            const count = isMobile ? 2 : 4; // Very few leaves for a subtle effect
-            for (let i = 0; i < count; i++) {
-                leaves.push({
-                    x: Math.random() * width,
-                    y: Math.random() * height,
-                    size: Math.random() * 4 + 6,
-                    angle: Math.random() * Math.PI * 2,
-                    rotationSpeed: (Math.random() * 0.005 + 0.003) * (Math.random() > 0.5 ? 1 : -1), // slow rotation
-                    vx: Math.random() * 0.15 + 0.25, // very slow horizontal drift
-                    vy: Math.random() * 0.1 + 0.15,  // very slow vertical falling
-                    swayTime: Math.random() * 100,
-                    swaySpeed: Math.random() * 0.012 + 0.006,
-                    opacity: Math.random() * 0.2 + 0.5
-                });
-            }
+        function initSnow() {
+            const count = isMobile ? 18 : Math.min(54, Math.max(30, Math.round(width / 34)));
+            snowflakes = Array.from({length:count}, () => ({
+                x:Math.random(), y:Math.random(), radius:0.45+Math.random()*1.25,
+                phase:Math.random()*Math.PI*2, speed:0.010+Math.random()*0.018,
+                sway:4+Math.random()*12, opacity:0.16+Math.random()*0.38
+            }));
         }
-        initLeaves();
+        initSnow();
+        function drawSnow(time) {
+            if (reducedMotion.matches) return;
+            ctx.save();
+            for (const flake of snowflakes) {
+                const x=flake.x*width+Math.sin(time*0.00035+flake.phase)*flake.sway;
+                const y=(flake.y*height+time*flake.speed)%(height+12)-6;
+                ctx.fillStyle=`rgba(233,241,255,${flake.opacity})`;
+                ctx.beginPath();ctx.arc(x,y,flake.radius,0,Math.PI*2);ctx.fill();
+            }
+            ctx.restore();
+        }
 
         function updateDimensions() {
             const previousWidth = width;
@@ -514,9 +691,10 @@ document.addEventListener('DOMContentLoaded', () => {
             isMobile = phoneLayout();
             if (width !== previousWidth) {
                 initStars();
-                initLeaves();
+                initSnow();
             }
             if (!isMobile && mobileOwlOpen) setMobileOwlOpen(false);
+            stars.forEach(star => { star.skyAlpha = villageSkyAlpha(star.x, star.y); });
             if (starLayer) {
                 starLayer.style.width = width + 'px';
                 starLayer.style.height = height + 'px';
@@ -746,6 +924,60 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
+        // Tiny painted-style Christmas cap, cached once and attached to the head transform.
+        const owlChristmasCap = document.createElement('canvas');
+        owlChristmasCap.width = owlChristmasCap.height = 240;
+        const capPaint = owlChristmasCap.getContext('2d');
+        capPaint.scale(3,3);
+        capPaint.translate(36,66);
+        const capCloth = capPaint.createLinearGradient(-24,-45,27,-26);
+        capCloth.addColorStop(0,'#812f42');
+        capCloth.addColorStop(0.5,'#c7444a');
+        capCloth.addColorStop(1,'#e16b5b');
+        capPaint.fillStyle=capCloth;
+        capPaint.beginPath();
+        capPaint.moveTo(-25,-24);
+        capPaint.bezierCurveTo(-22,-45,-16,-57,-4,-57);
+        capPaint.bezierCurveTo(13,-58,25,-49,29,-38);
+        capPaint.quadraticCurveTo(31,-32,35,-31);
+        capPaint.quadraticCurveTo(22,-28,18,-40);
+        capPaint.quadraticCurveTo(16,-43,12,-43);
+        capPaint.quadraticCurveTo(18,-32,25,-24);
+        capPaint.closePath();capPaint.fill();
+        capPaint.strokeStyle='rgba(78,29,44,0.5)';capPaint.lineWidth=0.8;capPaint.stroke();
+        capPaint.strokeStyle='rgba(255,176,139,0.36)';capPaint.lineWidth=1;
+        capPaint.beginPath();capPaint.moveTo(-19,-29);
+        capPaint.quadraticCurveTo(-16,-49,-7,-52);capPaint.stroke();
+        // Soft cream wool brim, kept above the eyes and spectacles.
+        capPaint.fillStyle='#ded9d1';
+        capPaint.beginPath();capPaint.ellipse(0,-21.5,27,6.1,0,0,Math.PI*2);capPaint.fill();
+        for(let i=0;i<10;i++){
+            const x=-23+i*5.1;
+            capPaint.fillStyle=i%3===0?'#e4e0dc':'#f6efe0';
+            capPaint.beginPath();capPaint.ellipse(x,-23+Math.sin(i*.8)*.6,4.6,4.3,0,0,Math.PI*2);capPaint.fill();
+        }
+        capPaint.fillStyle='#f7f0e2';capPaint.beginPath();capPaint.arc(34,-32,6.3,0,Math.PI*2);capPaint.fill();
+        capPaint.fillStyle='#dedbd7';capPaint.beginPath();capPaint.arc(36.4,-30,3.8,0,Math.PI*2);capPaint.fill();
+        capPaint.fillStyle='#fff6e5';capPaint.beginPath();capPaint.arc(32,-34,3.5,0,Math.PI*2);capPaint.fill();
+
+        function christmasCapTop(anchorY, scale=1) {
+            // Includes the full silhouette even at the owl's largest head tilt.
+            return anchorY - 110 * scale;
+        }
+        function wrapOwlWhisper(paint, message, maxWidth) {
+            const lines=[];
+            for(const paragraph of message.split('\n')){
+                let line='';
+                for(const word of paragraph.split(/\s+/).filter(Boolean)){
+                    const next=line?`${line} ${word}`:word;
+                    if(line && paint.measureText(next).width>maxWidth){lines.push(line);line=word;}
+                    else line=next;
+                }
+                lines.push(line);
+            }
+            return lines;
+        }
+
         // Cache typography, ornamental borders and glow together at display resolution.
         let elegantDialogue = null;
         let elegantDialogueKey = '';
@@ -756,24 +988,13 @@ document.addEventListener('DOMContentLoaded', () => {
             ]).then(() => { elegantDialogueKey = ''; }).catch(() => {});
             document.fonts.addEventListener('loadingdone', () => { elegantDialogueKey = ''; });
         }
-        function buildElegantDialogue(boxWidth, compact, message) {
+        function buildElegantDialogue(boxWidth, compact, message, fontSize = compact ? 18 : 20) {
             const pad = 28, inset = compact ? 20 : 25;
-            const fontSize = compact ? 18 : 20;
-            const lineHeight = compact ? 22 : 25;
+            const lineHeight = Math.round(fontSize * 1.25);
             const surface = document.createElement('canvas');
             const paint = surface.getContext('2d');
             paint.font = `500 ${fontSize}px ${whisperFont}`;
-            const lines = [];
-            for (const paragraph of message.split('\n')) {
-                let line = '';
-                for (const word of paragraph.split(/\s+/).filter(Boolean)) {
-                    const next = line ? `${line} ${word}` : word;
-                    if (line && paint.measureText(next).width > boxWidth - inset * 2) {
-                        lines.push(line); line = word;
-                    } else line = next;
-                }
-                lines.push(line);
-            }
+            const lines = wrapOwlWhisper(paint, message, boxWidth - inset * 2);
             const bodyTop = 24;
             const boxHeight = bodyTop + lines.length * lineHeight + 24;
             surface.width = Math.ceil((boxWidth + pad * 2) * dpr);
@@ -820,18 +1041,35 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         function drawElegantOwlDialogue(time, opacity) {
             const compact = isMobile;
-            const boxWidth = Math.min(compact ? 260 : 296, width - 28);
-            const message = window.owlDialogueText ||
-                'Did you know?\nI love experimenting around with different sorts of tea in my spare time: white tea, green tea, black tea, yellow tea, fruit teas, matcha—you name it!\nWhoot fun!';
-            const key = `${boxWidth}|${compact}|${dpr}|${message}`;
+            const message = (window.owlDialogueText ||
+                'Did you know? I love experimenting around with different sorts of tea in my spare time: white tea, green tea, black tea, yellow tea, fruit teas, matcha—you name it! And also coffee. OOOOOH I LOVE COFFEE! Whoot fun!');
+            const capTop = christmasCapTop(owl.y, compact ? 0.62 : 1);
+            const availableHeight = Math.max(100, capTop - 96);
+            const key = `${width}|${height}|${compact}|${dpr}|${message}|${availableHeight}`;
             if (!elegantDialogue || key !== elegantDialogueKey) {
-                elegantDialogue=buildElegantDialogue(boxWidth,compact,message);
+                let boxWidth = Math.min(compact ? 260 : 200, width - 28);
+                // Keep desktop whispers narrow enough for the owl's left gutter.
+                const maxWidth = compact ? Math.min(640, width - 28) : boxWidth;
+                let fontSize = compact ? 18 : 14;
+                ctx.save();ctx.font=`500 ${fontSize}px ${whisperFont}`;
+                while (boxWidth < maxWidth &&
+                    48 + wrapOwlWhisper(ctx,message,boxWidth-(compact ? 40 : 50)).length*Math.round(fontSize * 1.25) > availableHeight) {
+                    boxWidth = Math.min(maxWidth,boxWidth+48);
+                }
+                while (fontSize > (compact ? 16 : 12) &&
+                    48 + wrapOwlWhisper(ctx,message,boxWidth-(compact ? 40 : 50)).length*Math.round(fontSize*1.25) > availableHeight) {
+                    fontSize--;
+                    ctx.font=`500 ${fontSize}px ${whisperFont}`;
+                }
+                ctx.restore();
+                elegantDialogue=buildElegantDialogue(boxWidth,compact,message,fontSize);
                 elegantDialogueKey=key;
             }
-            const {surface,boxHeight,pad}=elegantDialogue;
-            const x=Math.max(14,Math.min(owl.x-boxWidth/2,width-boxWidth-14));
-            const owlHeadY=owl.y-36*(compact ? 0.45 : 1);
-            const y=Math.max(14,owlHeadY-boxHeight-22);
+            const {surface,boxWidth,boxHeight,pad}=elegantDialogue;
+            const readingLeft = Math.max(Math.min(245,Math.max(170,width*0.14))+28,(width-1200)/2)+24;
+            const rightLimit = !compact && desktopSignpostActive ? readingLeft-18 : width-14;
+            const x=Math.max(14,Math.min(owl.x-boxWidth/2,rightLimit-boxWidth));
+            const y=Math.max(14,capTop-boxHeight-12);
             ctx.save();ctx.globalAlpha=opacity;
             ctx.drawImage(surface,x-pad,y-pad,boxWidth+pad*2,boxHeight+pad*2);
             // A few soft fairy lights echo the moon; expensive glow is already cached.
@@ -846,6 +1084,97 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.restore();
         }
 
+        // A feathered, cached dark backing keeps the pale owl legible over snowy roofs.
+        const owlContrastHalo = document.createElement('canvas');
+        owlContrastHalo.width = owlContrastHalo.height = 256;
+        const owlHaloPaint = owlContrastHalo.getContext('2d');
+        const owlHaloGlow = owlHaloPaint.createRadialGradient(128,128,20,128,128,128);
+        owlHaloGlow.addColorStop(0,'rgba(3,8,19,0.42)');
+        owlHaloGlow.addColorStop(0.55,'rgba(3,8,19,0.23)');
+        owlHaloGlow.addColorStop(1,'rgba(3,8,19,0)');
+        owlHaloPaint.fillStyle = owlHaloGlow;
+        owlHaloPaint.fillRect(0,0,256,256);
+
+        // Place the moon in the top-left open sky, independently of the owl.
+        function villageSceneLayout(viewWidth, viewHeight, signpostNavigation = false) {
+            const imageHeight = Math.min(viewHeight, viewWidth / 2);
+            const chimneyY = viewHeight - imageHeight + imageHeight * 0.30;
+            const moonR = Math.min(68, Math.max(26, (chimneyY - 112) / 2));
+            const moonX = Math.max(moonR + 20, Math.min(viewWidth * 0.12, 230));
+            const moonY = Math.max(84 + moonR + 8,
+                Math.min(viewHeight * 0.18, chimneyY - moonR - 20));
+            // Raise the desktop perch to the chimneys, leaving room below the moon.
+            const owlX = Math.max(95, viewWidth * 0.10);
+            const owlY = Math.max(chimneyY + 70, moonY + moonR + 105);
+            return {moonX, moonY, moonR, owlX, owlY};
+        }
+
+        // Cache painted ceramic and its glow; only position and steam change per frame.
+        let coffeeMugSprite = null, coffeeMugDensity = 0;
+        function drawFloatingCoffee(time, scale) {
+            if (!coffeeMugSprite || coffeeMugDensity !== dpr) {
+                coffeeMugDensity = dpr;
+                coffeeMugSprite = document.createElement('canvas');
+                coffeeMugSprite.width = Math.ceil(76 * dpr);
+                coffeeMugSprite.height = Math.ceil(82 * dpr);
+                const p = coffeeMugSprite.getContext('2d');
+                p.scale(dpr,dpr);
+                const halo = p.createRadialGradient(36,47,5,36,47,34);
+                halo.addColorStop(0,'rgba(226,198,134,0.17)');
+                halo.addColorStop(1,'rgba(226,198,134,0)');
+                p.fillStyle = halo;p.fillRect(0,0,76,82);
+                // Compact handle: dark silhouette, red glaze, and a fine gold edge.
+                p.strokeStyle = '#321522';p.lineWidth = 5.2;
+                p.beginPath();p.ellipse(55,47,8,10,0,0,Math.PI*2);p.stroke();
+                p.strokeStyle = '#8f393d';p.lineWidth = 2.8;
+                p.beginPath();p.ellipse(55,47,8,10,0,0,Math.PI*2);p.stroke();
+                p.strokeStyle = '#d6ad70';p.lineWidth = .85;
+                p.beginPath();p.ellipse(55,47,8,10,0,-1.3,1.5);p.stroke();
+                const ceramic = p.createLinearGradient(19,35,52,61);
+                ceramic.addColorStop(0,'#dd8270');ceramic.addColorStop(.4,'#b7393d');
+                ceramic.addColorStop(1,'#601f30');
+                p.fillStyle = ceramic;
+                p.beginPath();p.moveTo(19,35);p.lineTo(22,59);
+                p.quadraticCurveTo(36,70,50,59);p.lineTo(53,35);p.closePath();p.fill();
+                p.strokeStyle = '#d6bb83';p.lineWidth = 1.1;p.stroke();
+                p.fillStyle = '#e4d7b6';p.beginPath();p.ellipse(36,35,17,5,0,0,Math.PI*2);p.fill();
+                p.fillStyle = '#38251e';p.beginPath();p.ellipse(36,35,14.7,3.3,0,0,Math.PI*2);p.fill();
+                p.strokeStyle = '#b28151';p.lineWidth = .8;
+                p.beginPath();p.ellipse(36,35,11,2,0,.2,2.4);p.stroke();
+                // An ivory Christmas tree, gold star, and delicate snowy trim.
+                p.fillStyle = '#f1e7cf';p.beginPath();
+                p.moveTo(36,41);p.lineTo(31,48);p.lineTo(33,48);
+                p.lineTo(29,53);p.lineTo(32,53);p.lineTo(27,58);
+                p.lineTo(45,58);p.lineTo(40,53);p.lineTo(43,53);
+                p.lineTo(39,48);p.lineTo(41,48);p.closePath();p.fill();
+                p.fillStyle = '#d9b66f';p.fillRect(35,58,2,3);
+                p.beginPath();p.moveTo(36,37);p.lineTo(37,39);p.lineTo(39,40);
+                p.lineTo(37,41);p.lineTo(36,43);p.lineTo(35,41);
+                p.lineTo(33,40);p.lineTo(35,39);p.closePath();p.fill();
+                p.fillStyle = '#f1e7cf';
+                for (const [sx,sy] of [[26,44],[45,45],[25,53],[47,54]]) {
+                    p.beginPath();p.arc(sx,sy,.75,0,Math.PI*2);p.fill();
+                }
+                p.strokeStyle = '#f2e7ca88';p.lineWidth = 1.2;
+                p.beginPath();p.moveTo(24,41);p.lineTo(26,56);p.stroke();
+            }
+            const still = reducedMotion.matches;
+            const bob = still ? 0 : Math.sin(time * Math.PI * 2 / 5600) * 3;
+            const x = owl.x + 72 * scale;
+            const y = owl.y - 12 * scale + bob;
+            ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+            ctx.drawImage(coffeeMugSprite,-38,-41,76,82);
+            ctx.lineWidth = 1.15;ctx.lineCap = 'round';ctx.strokeStyle = 'rgba(230,235,243,0.57)';
+            for (let i=0;i<2;i++) {
+                const drift = still ? 0 : Math.sin(time*.00085+i*2)*2;
+                const sx = -8+i*12;
+                ctx.beginPath();ctx.moveTo(sx,-12);
+                ctx.bezierCurveTo(sx-5,-19,sx+6+drift,-24,sx+drift,-32);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
         function animate(time) {
             if (reducedMotion.matches) time = 0;
 
@@ -855,9 +1184,11 @@ document.addEventListener('DOMContentLoaded', () => {
             // Fade each star independently; timing is consistent on every refresh rate.
             ctx.save();
             stars.forEach(star => {
+                const skyAlpha = star.skyAlpha;
+                if (skyAlpha <= 0) return;
                 const wave = reducedMotion.matches ? 0.5 :
                     (Math.sin(time * Math.PI * 2 / star.period + star.phase) + 1) / 2;
-                const opacity = 0.025 + Math.pow(wave, 1.7) * 0.975;
+                const opacity = (0.025 + Math.pow(wave, 1.7) * 0.975) * skyAlpha;
                 const diameter = star.size * 10;
                 const sprite = star.glintSprite && wave > 0.65 ? star.glintSprite : star.sprite;
                 ctx.globalAlpha = opacity;
@@ -871,42 +1202,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             }
 
-            // Update & Draw wind-blown silhouette leaves (realistic physics-based drift)
-            leaves.forEach(leaf => {
-                if (reducedMotion.matches) return;
-                leaf.swayTime += leaf.swaySpeed;
-                
-                // Wind pushes the leaf steadily forward with minor turbulent gusts (sway) - scaled down for gentle breeze
-                let windGust = Math.sin(leaf.swayTime) * 0.05;
-                let lift = Math.cos(leaf.swayTime * 1.2) * 0.04; // aerodynamic lift/sink wave
-                
-                leaf.x += leaf.vx + windGust;
-                leaf.y += leaf.vy + lift;
-                
-                // Spin/tumble naturally, slightly perturbed by the wind gusts
-                leaf.angle += leaf.rotationSpeed + windGust * 0.01;
-
-                // Reset when drifting off-screen (mostly left-to-right wind)
-                if (leaf.x > width + 25 || leaf.y > height + 25) {
-                    leaf.x = -25;
-                    leaf.y = Math.random() * height * 0.7; // respawn in upper-left
-                    leaf.size = Math.random() * 4 + 6;
-                    leaf.opacity = Math.random() * 0.2 + 0.5;
-                    leaf.angle = Math.random() * Math.PI * 2;
-                }
-
-                ctx.save();
-                ctx.translate(leaf.x, leaf.y);
-                ctx.rotate(leaf.angle);
-                ctx.scale(leaf.size, leaf.size * 0.55); // slightly elongated leaf silhouette
-                ctx.fillStyle = `rgba(21, 13, 10, ${leaf.opacity})`;
-                ctx.beginPath();
-                ctx.moveTo(0, -1);
-                ctx.quadraticCurveTo(-0.8, -0.5, 0, 1);
-                ctx.quadraticCurveTo(0.8, -0.5, 0, -1);
-                ctx.fill();
-                ctx.restore();
-            });
+            drawSnow(time);
 
             // Update & Draw wandSparkles (magic wand path sparkles)
             for (let i = wandSparkles.length - 1; i >= 0; i--) {
@@ -946,9 +1242,10 @@ document.addEventListener('DOMContentLoaded', () => {
             // On phones the owl and moon share a clear space above the academic content.
             if (isMobile && mobileOwlOpen) syncMobileOwlText();
             const mobilePerch = isMobile ? mobileOwlPosition() : null;
+            const desktopScene = isMobile ? null : villageSceneLayout(width, height, desktopSignpostActive);
             let owlScale = isMobile ? 0.62 : 1.0;
-            let scaledBaseX = isMobile ? mobilePerch.x : owl.baseX;
-            let scaledBaseY = isMobile ? mobilePerch.y : owl.baseY;
+            let scaledBaseX = isMobile ? mobilePerch.x : desktopScene.owlX;
+            let scaledBaseY = isMobile ? mobilePerch.y : desktopScene.owlY;
 
             // Anchor owl directly above the games quiz question card on games page
             let isGamePage = !!window.forceOwlDialogue;
@@ -1044,22 +1341,18 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.lineWidth = 1;
             ctx.setLineDash([]);
 
-            // Cull only fully offscreen mobile artwork, retaining all visible detail.
-            const owlInView = !isMobile || (owl.y + 100 * owlScale > 0 && owl.y - 360 * owlScale < height);
-            if (owlInView) {
-            // Scale owl drawing for mobile: pivot around owl position
-            ctx.save();
-            ctx.translate(owl.x, owl.y);
-            ctx.scale(owlScale, owlScale);
-            ctx.translate(-owl.x, -owl.y);
-
-
-
-            // 0. Enchanted pearl moon, floating higher above the owl.
+            const moonScene = isMobile ? {
+                moonX: 48,
+                moonY: 62,
+                moonR: 32
+            } : desktopScene;
+            if (moonScene.moonY + moonScene.moonR * 2 > 0 &&
+                moonScene.moonY - moonScene.moonR * 2 < height) {
+            // The moon is painted in screen coordinates, above the village chimneys.
             (function drawMoon() {
-                const moonX = owl.x;
-                const moonY = owl.y - 220;
-                const moonR = 68;
+                const moonX = moonScene.moonX;
+                const moonY = moonScene.moonY;
+                const moonR = moonScene.moonR;
                 const pulse = reducedMotion.matches ? 0.5 :
                     (Math.sin(time * Math.PI * 2 / 6200) + 1) / 2;
                 const shimmer = reducedMotion.matches ? 0.5 :
@@ -1101,14 +1394,30 @@ document.addEventListener('DOMContentLoaded', () => {
                     ctx.drawImage(getStarSprite(false, true), x - size / 2, y - size / 2, size, size);
                 }
                 ctx.restore();
-                drawNikaMoon(time, moonX, moonY, moonR, owlScale);
+                drawNikaMoon(time, moonX, moonY, moonR, 1);
             })();
+
+            } // end visible moon
+
+            // Cull only fully offscreen mobile artwork, retaining all visible detail.
+            const owlInView = !isMobile || (owl.y + 100 * owlScale > 0 && owl.y - 360 * owlScale < height);
+            if (owlInView) {
+            // Scale owl drawing for mobile: pivot around owl position
+            ctx.save();
+            ctx.globalAlpha = 1;
+            ctx.translate(owl.x, owl.y);
+            ctx.scale(owlScale, owlScale);
+            ctx.translate(-owl.x, -owl.y);
+
+
+
+            if (!isMobile) ctx.drawImage(owlContrastHalo, owl.x - 78, owl.y - 100, 156, 180);
 
             // 1. Organic Silhouette Tree Branch (Beautiful tapered silhouette next to/under the owl)
             drawCachedBranch(owl.x, owl.y, owlScale);
 
             // 2. Claws (charcoal grey claws clutching the branch)
-            ctx.fillStyle = 'rgba(21, 13, 10, 0.45)'; // dark coffee
+            ctx.fillStyle = 'rgba(21,13,10,0.95)'; // dark coffee
             ctx.strokeStyle = 'rgba(211, 84, 0, 0.3)'; // orange outline
             ctx.lineWidth = 1;
             ctx.beginPath();
@@ -1121,7 +1430,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.fill();
             ctx.stroke();
 
-            // 3. Tail feathers (cozy cream tail swaying gently)
+            // 3. Tail feathers (warm brown tail swaying gently)
             let tailSway = Math.sin(time * 0.0025) * 4;
             ctx.save();
             ctx.translate(owl.x, owl.y + 42);
@@ -1132,7 +1441,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ctx.save();
                 ctx.translate(tx, ty);
                 ctx.rotate(rot);
-                ctx.fillStyle = 'rgba(246, 238, 227, 0.22)';
+                ctx.fillStyle = '#c6aa84';
                 ctx.strokeStyle = 'rgba(211, 84, 0, 0.2)';
                 ctx.lineWidth = 1.1;
                 ctx.beginPath();
@@ -1145,9 +1454,9 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             ctx.restore();
 
-            // 4. Body (large round Snowy Owl body shape)
-            ctx.fillStyle = 'rgba(246, 238, 227, 0.72)'; // cream white base — opaque enough to cover moon
-            ctx.strokeStyle = 'rgba(246, 238, 227, 0.14)'; // soft border
+            // 4. Body (large round tawny owl body shape)
+            ctx.fillStyle = '#dcc5a4'; // opaque pale sandy-brown feathers
+            ctx.strokeStyle = 'rgba(125,98,68,0.75)'; // soft border
             ctx.lineWidth = 1.4;
             ctx.beginPath();
             ctx.ellipse(owl.x, owl.y + 10, 28, 38, 0, 0, Math.PI * 2);
@@ -1155,7 +1464,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.stroke();
 
             // 4b. Body breast markings (Hedwig chevrons in deep coffee brown)
-            ctx.strokeStyle = 'rgba(21, 13, 10, 0.25)'; // --bg-primary
+            ctx.strokeStyle = 'rgba(111,83,54,0.7)'; // --bg-primary
             ctx.lineWidth = 1.3;
             ctx.beginPath();
             let drawChevron = (cx, cy) => {
@@ -1185,15 +1494,15 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.save();
             ctx.translate(owl.x - 26, owl.y + 10);
             ctx.rotate(-owl.wingFlare);
-            ctx.fillStyle = 'rgba(220, 208, 192, 0.65)';
-            ctx.strokeStyle = 'rgba(246, 238, 227, 0.14)';
+            ctx.fillStyle = '#c2a17b';
+            ctx.strokeStyle = 'rgba(125,98,68,0.75)';
             ctx.lineWidth = 1.1;
             ctx.beginPath();
             ctx.ellipse(0, 16, 8, 28, -0.06, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
             // Wing spots
-            ctx.fillStyle = 'rgba(21, 13, 10, 0.2)';
+            ctx.fillStyle = 'rgba(109,81,53,0.65)';
             ctx.fillRect(-2.5, 8, 1.8, 1.8);
             ctx.fillRect(-1.5, 18, 1.8, 1.8);
             ctx.restore();
@@ -1202,27 +1511,27 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.save();
             ctx.translate(owl.x + 26, owl.y + 10);
             ctx.rotate(owl.wingFlare);
-            ctx.fillStyle = 'rgba(220, 208, 192, 0.65)';
-            ctx.strokeStyle = 'rgba(246, 238, 227, 0.14)';
+            ctx.fillStyle = '#c2a17b';
+            ctx.strokeStyle = 'rgba(125,98,68,0.75)';
             ctx.lineWidth = 1.1;
             ctx.beginPath();
             ctx.ellipse(0, 16, 8, 28, 0.06, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
             // Wing spots
-            ctx.fillStyle = 'rgba(21, 13, 10, 0.2)';
+            ctx.fillStyle = 'rgba(109,81,53,0.65)';
             ctx.fillRect(1.5, 8, 1.8, 1.8);
             ctx.fillRect(0.5, 18, 1.8, 1.8);
             ctx.restore();
 
-            // 6. Head (Rotated for tilt - Snowy Owl chubby round head)
+            // 6. Head (Rotated for tilt - tawny owl chubby round head)
             ctx.save();
             ctx.translate(owl.x, owl.y - 36);
             ctx.rotate(owl.headTilt);
 
             // Head shape (large round circle)
-            ctx.fillStyle = 'rgba(246, 238, 227, 0.3)'; // cream white
-            ctx.strokeStyle = 'rgba(246, 238, 227, 0.16)';
+            ctx.fillStyle = '#d3b994'; // pale fawn-brown head
+            ctx.strokeStyle = 'rgba(132,104,72,0.85)';
             ctx.lineWidth = 1.5;
             ctx.beginPath();
             ctx.arc(0, 0, 26, 0, Math.PI * 2);
@@ -1230,9 +1539,9 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.stroke();
 
             // Facial disks (Two large overlapping circles for character)
-            ctx.strokeStyle = 'rgba(159, 140, 125, 0.18)'; // --text-muted
+            ctx.strokeStyle = 'rgba(151,123,88,0.65)'; // --text-muted
             ctx.lineWidth = 1;
-            ctx.fillStyle = 'rgba(251, 249, 246, 0.12)'; // frothy milk
+            ctx.fillStyle = '#f1e2c9'; // warm buff facial feathers
             
             ctx.beginPath();
             ctx.arc(-10, -4, 11, 0, Math.PI * 2);
@@ -1247,14 +1556,14 @@ document.addEventListener('DOMContentLoaded', () => {
             // Eyes
             if ((owl.eyesOpen || window.forceOwlDialogue) && !isBlinking) {
                 // Striking yellow/amber irises
-                ctx.fillStyle = 'rgba(245, 166, 35, 0.62)'; // --accent-gold
+                ctx.fillStyle = '#f5a623'; // --accent-gold
                 ctx.beginPath();
                 ctx.arc(-10, -4, 7, 0, Math.PI * 2);
                 ctx.arc(10, -4, 7, 0, Math.PI * 2);
                 ctx.fill();
 
                 // Pupils (large black pupils)
-                ctx.fillStyle = 'rgba(21, 13, 10, 0.9)'; // --bg-primary
+                ctx.fillStyle = '#150d0a'; // --bg-primary
                 ctx.beginPath();
                 ctx.arc(-10 + owl.pupilX, -4 + owl.pupilY, 3.8, 0, Math.PI * 2);
                 ctx.arc(10 + owl.pupilX, -4 + owl.pupilY, 3.8, 0, Math.PI * 2);
@@ -1272,7 +1581,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ctx.fill();
             } else {
                 // Closed sleeping eyes / blinking slits
-                ctx.strokeStyle = 'rgba(21, 13, 10, 0.45)'; // charcoal
+                ctx.strokeStyle = 'rgba(21,13,10,0.95)'; // charcoal
                 ctx.lineWidth = 2;
                 ctx.lineCap = 'round';
                 ctx.beginPath();
@@ -1282,7 +1591,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             // 7. Thick horn-rimmed square nerd glasses (drawn first so beak sits on top)
-            ctx.strokeStyle = 'rgba(21, 13, 10, 0.88)'; // dark espresso horn-rimmed
+            ctx.strokeStyle = '#150d0a'; // dark espresso horn-rimmed
             ctx.lineWidth = 3.2;
             ctx.lineCap = 'round';
             ctx.lineJoin = 'miter';
@@ -1323,7 +1632,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.stroke();
 
             // 8. Beak (drawn on top of the glasses so it sits over the bridge!)
-            ctx.fillStyle = 'rgba(21, 13, 10, 0.78)';
+            ctx.fillStyle = '#150d0a';
             ctx.beginPath();
             ctx.moveTo(-2, -2);
             ctx.lineTo(2, -2);
@@ -1339,15 +1648,18 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.lineTo(0, 2.5);
             ctx.stroke();
 
+            // The cap follows the owl's head; all dialogue is rendered afterwards.
+            ctx.drawImage(owlChristmasCap, -36, -66, 80, 80);
+
             // Cozy Hogwarts Scarf around the neck
             // 1. Scarf neck wrap (ellipse overlapping the neck)
-            ctx.fillStyle = 'rgba(211, 84, 0, 0.5)'; // --accent-red (stripes red base)
+            ctx.fillStyle = 'rgba(211,84,0,0.98)'; // --accent-red (stripes red base)
             ctx.beginPath();
             ctx.ellipse(0, 22, 16, 5, 0, 0, Math.PI * 2);
             ctx.fill();
 
             // Scarf gold stripes
-            ctx.strokeStyle = 'rgba(245, 166, 35, 0.5)'; // --accent-gold
+            ctx.strokeStyle = 'rgba(245,166,35,0.98)'; // --accent-gold
             ctx.lineWidth = 2.5;
             ctx.beginPath();
             ctx.moveTo(-11, 20); ctx.lineTo(-11, 24);
@@ -1361,7 +1673,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.translate(-8, 22);
             ctx.rotate(0.25 + Math.sin(time * 0.0035) * 0.12);
             // Red tail cloth
-            ctx.fillStyle = 'rgba(211, 84, 0, 0.5)';
+            ctx.fillStyle = 'rgba(211,84,0,0.98)';
             ctx.beginPath();
             ctx.moveTo(-3.5, 0);
             ctx.lineTo(3.5, 0);
@@ -1370,7 +1682,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.closePath();
             ctx.fill();
             // Gold stripe on tail
-            ctx.fillStyle = 'rgba(245, 166, 35, 0.5)';
+            ctx.fillStyle = 'rgba(245,166,35,0.98)';
             ctx.fillRect(-3, 5, 6, 3);
             // Scarf fringes
             ctx.strokeStyle = 'rgba(245, 166, 35, 0.4)';
@@ -1385,6 +1697,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.restore();
 
             ctx.restore(); // end owlScale transform
+            drawFloatingCoffee(time, owlScale);
             } // end visible owl scene
 
             // Foreground flight: paint after the moon, outside the owl scale transform.
