@@ -846,10 +846,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
         let branchCache = null;
         let branchCacheDensity = 0;
+        let branchCacheMobile = null;
         function drawCachedBranch(anchorX, anchorY, owlScale) {
             const density = dpr * owlScale;
-            if (!branchCache || branchCacheDensity !== density) {
+            if (!branchCache || branchCacheDensity !== density || branchCacheMobile !== isMobile) {
                 branchCacheDensity = density;
+                branchCacheMobile = isMobile;
                 branchCache = document.createElement('canvas');
                 branchCache.width = Math.ceil(1460 * density);
                 branchCache.height = Math.ceil(250 * density);
@@ -858,7 +860,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 paint.translate(1205, 80);
                 paint.save();
 
-                paint.fillStyle = 'rgba(21, 13, 10, 0.95)'; // Deep charcoal silhouette
+                paint.fillStyle = isMobile ? '#88613e' : 'rgba(21, 13, 10, 0.95)';
                 paint.beginPath();
 
                 // Main branch top contour
@@ -880,12 +882,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 paint.closePath();
                 paint.fill();
 
+                if (isMobile) {
+                    // A warm moonlit rim separates the perch from the dark reading surface.
+                    paint.strokeStyle='#e1c49b';paint.lineWidth=2.2;
+                    paint.beginPath();paint.moveTo(-1200,110);
+                    paint.quadraticCurveTo(-500,75,-120,48);
+                    paint.quadraticCurveTo(-40,44,40,44);
+                    paint.quadraticCurveTo(120,40,200,25);paint.stroke();
+                }
+
                 // Draw organic sub-branches/twigs as filled paths or thick tapered lines
                 let drawTwig = (startX, startY, controlX, controlY, endX, endY, startWidth) => {
                     paint.beginPath();
                     paint.moveTo(startX, startY);
                     paint.quadraticCurveTo(controlX, controlY, endX, endY);
-                    paint.strokeStyle = 'rgba(21, 13, 10, 0.95)';
+                    paint.strokeStyle = isMobile ? '#a98155' : 'rgba(21, 13, 10, 0.95)';
                     paint.lineCap = 'round';
                     // We can draw a tapered line by drawing a few overlapping segments with decreasing width
                     for (let i = 0; i < 10; i++) {
@@ -1014,6 +1025,15 @@ document.addEventListener('DOMContentLoaded', () => {
             return whisperReadingLeft;
         }
         const whisperFont = "'Cormorant Garamond', 'Baskerville', 'Georgia', serif";
+        let sharpWhisper = null, sharpMoonflower = null;
+        function createSharpLettering(label, layer) {
+            if (!document.body) return null;
+            const element = document.createElement('div');
+            element.setAttribute('aria-label',label);
+            element.style.cssText = `position:fixed;left:0;top:0;z-index:${layer};pointer-events:none;box-sizing:border-box;text-align:center;white-space:pre-line;`;
+            document.body.append(element);
+            return element;
+        }
         if (document.fonts) {
             Promise.all([
                 document.fonts.load(`500 20px ${whisperFont}`)
@@ -1069,8 +1089,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             paint.textAlign='center';paint.textBaseline='middle';
             paint.fillStyle='#f3eadc';paint.font=`500 ${fontSize}px ${whisperFont}`;
-            lines.forEach((line,i)=>paint.fillText(line,boxWidth/2,bodyTop+i*lineHeight+lineHeight/2));
-            return {surface,boxWidth,boxHeight,pad};
+            // Lettering is drawn by the browser above this cached ornamental surface.
+            return {surface,boxWidth,boxHeight,pad,lines,fontSize,lineHeight};
         }
         function drawElegantOwlDialogue(time, opacity) {
             const compact = isMobile;
@@ -1101,6 +1121,21 @@ document.addEventListener('DOMContentLoaded', () => {
             const {surface,boxWidth,boxHeight,pad}=elegantDialogue;
             const x=Math.max(14,Math.min(owl.x-boxWidth/2,compact ? width-boxWidth-14 : readingLeft-boxWidth-40));
             const y=Math.max(14,capTop-boxHeight-12);
+            if (!sharpWhisper) {
+                sharpWhisper=createSharpLettering('The owl whispers',6);
+                if (sharpWhisper) {
+                    sharpWhisper.style.color='#f3eadc';
+                }
+            }
+            if (sharpWhisper) {
+                sharpWhisper.hidden=false;
+                sharpWhisper.textContent=elegantDialogue.lines.join('\n');
+                sharpWhisper.style.width=boxWidth+'px';sharpWhisper.style.height=boxHeight+'px';
+                sharpWhisper.style.padding='24px 0';
+                sharpWhisper.style.font=`500 ${elegantDialogue.fontSize}px/${elegantDialogue.lineHeight}px ${whisperFont}`;
+                sharpWhisper.style.transform=`translate(${x}px,${y}px)`;
+                sharpWhisper.style.opacity=opacity;
+            }
             ctx.save();ctx.globalAlpha=opacity;
             ctx.drawImage(surface,x-pad,y-pad,boxWidth+pad*2,boxHeight+pad*2);
             // A few soft fairy lights echo the moon; expensive glow is already cached.
@@ -1229,10 +1264,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 p.strokeStyle='#a5814a55';p.lineWidth=.6;p.strokeRect(22,21,132,79);
                 p.fillStyle='#644a2c';
                 for(const x of [51,129]){p.beginPath();p.arc(x,18,2,0,Math.PI*2);p.fill();}
-                p.fillStyle='#35271d';p.textAlign='center';p.textBaseline='middle';
-                p.font="400 23px 'Great Vibes', 'Segoe Script', cursive";
-                p.fillText('My little Moonflower',89,48,128);
-                p.fillText('sleeps under the moon',89,79,128);
             }
             const sway=reducedMotion.matches?0:Math.sin(time*Math.PI*2/7800)*.012;
             ctx.save();ctx.globalAlpha=1;
@@ -1241,9 +1272,25 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.beginPath();ctx.moveTo(-37,0);ctx.lineTo(-39,31);
             ctx.moveTo(37,-1);ctx.lineTo(39,31);ctx.stroke();
             ctx.drawImage(moonflowerScroll,-90,13,180,125);ctx.restore();
+            if (!sharpMoonflower) {
+                sharpMoonflower=createSharpLettering('My little Moonflower sleeps under the moon',4);
+                if (sharpMoonflower) {
+                    sharpMoonflower.textContent='My little\nMoonflower sleeps\nunder the moon';
+                    sharpMoonflower.style.color='#35271d';
+                }
+            }
+            if (sharpMoonflower) {
+                sharpMoonflower.hidden=false;
+                sharpMoonflower.style.width=(132*scale)+'px';
+                sharpMoonflower.style.font=`400 ${22*scale}px/${25*scale}px 'Great Vibes', 'Segoe Script', cursive`;
+                sharpMoonflower.style.transformOrigin=`${66*scale}px ${-39*scale}px`;
+                sharpMoonflower.style.transform=`translate(${owl.x-66*scale}px,${owl.y+88*scale}px) rotate(${sway}rad)`;
+            }
         }
 
         function animate(time) {
+            if (sharpWhisper) sharpWhisper.hidden=true;
+            if (sharpMoonflower) sharpMoonflower.hidden=true;
             preparePhoneOwlLayer();
             if (reducedMotion.matches) time = 0;
 
