@@ -1358,7 +1358,7 @@ strong {
 /* Approved hand-carved navigation: its own desktop gutter, clear of all reading cards. */
 .desktop-signpost { display: none; }
 html.desktop-signpost-layout {
-    --signpost-width: clamp(170px, 14vw, 245px);
+    --signpost-width: clamp(200px, 17vw, 295px);
     --signpost-space: calc(var(--signpost-width) + 28px);
     scroll-padding-top: 24px;
 }
@@ -1421,12 +1421,15 @@ html.desktop-signpost-layout {
 
 /* Approved phone layout; desktop rules remain unchanged. */
 .phone-explore,.phone-menu {display:none;}
+#phone-owl-canvas {display:block;position:fixed;inset:0;z-index:3;pointer-events:none;}
 @media (max-width:768px), (max-width:1024px) and (hover:none) and (pointer:coarse) {
 .phone-final-layout .navbar {display:none;}
-.mobile-sky-stage {display:block;position:relative;width:100%;height:160px;min-height:0;margin:12px 0 0;z-index:0;pointer-events:none;}
-.mobile-owl-toggle {left:50%;bottom:35px;width:75px;height:100px;pointer-events:auto;}
+#phone-owl-canvas:not([hidden]) {display:block;position:fixed;inset:0;z-index:3;pointer-events:none;}
+.phone-final-layout .mobile-sky-stage {z-index:4;}
+.mobile-sky-stage {display:block;position:relative;width:100%;height:255px;min-height:0;margin:12px 0 0;z-index:0;pointer-events:none;}
+.mobile-owl-toggle {left:50%;bottom:130px;width:75px;height:100px;pointer-events:auto;}
 .mobile-owl-hint {top:auto;bottom:0;left:0;right:0;width:auto;font-size:11px;line-height:1.5;}
-.mobile-owl-panel {position:absolute;left:0;bottom:145px;top:auto;width:100%;margin:0;pointer-events:auto;}
+.mobile-owl-panel {position:absolute;left:0;bottom:240px;top:auto;width:100%;margin:0;pointer-events:auto;}
 .mobile-owl-message {font-size:15px;}
 .content-wrapper {padding-top:120px!important;padding-bottom:100px!important;}
 .hero-section {padding-top:0!important;}

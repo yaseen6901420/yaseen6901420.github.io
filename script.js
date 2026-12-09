@@ -361,7 +361,28 @@ document.addEventListener('DOMContentLoaded', () => {
     // ==========================================
     const canvas = document.getElementById('bg-canvas');
     if (canvas) {
-        const ctx = canvas.getContext('2d');
+        let ctx = canvas.getContext('2d');
+        // Phone owl artwork sits above reading surfaces, independently of the sky.
+        let phoneOwlCanvas = null, phoneOwlContext = null;
+        function preparePhoneOwlLayer() {
+            if (!phoneOwlCanvas && document.body) {
+                phoneOwlCanvas = document.createElement('canvas');
+                phoneOwlCanvas.id = 'phone-owl-canvas';
+                phoneOwlCanvas.setAttribute('aria-hidden','true');
+                phoneOwlContext = phoneOwlCanvas.getContext('2d');
+                document.body.append(phoneOwlCanvas);
+            }
+            if (!phoneOwlCanvas) return;
+            phoneOwlCanvas.hidden = false;
+            const layerDensity = Math.max(dpr,window.devicePixelRatio || 1);
+            const pixelWidth = Math.round(width*layerDensity), pixelHeight = Math.round(height*layerDensity);
+            if (phoneOwlCanvas.width !== pixelWidth || phoneOwlCanvas.height !== pixelHeight) {
+                phoneOwlCanvas.width = pixelWidth;phoneOwlCanvas.height = pixelHeight;
+                phoneOwlCanvas.style.width = width+'px';phoneOwlCanvas.style.height = height+'px';
+                phoneOwlContext.setTransform(layerDensity,0,0,layerDensity,0,0);
+            }
+            phoneOwlContext.clearRect(0,0,width,height);
+        }
         let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         let width = window.innerWidth;
         let height = window.innerHeight;
@@ -451,7 +472,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 mobileSceneBounds = {x:rect.left+rect.width/2,bottom:rect.bottom+window.scrollY};
                 mobileSceneDirty = false;
             }
-            return {x:mobileSceneBounds.x,y:mobileSceneBounds.bottom-window.scrollY-65};
+            return {x:mobileSceneBounds.x,y:mobileSceneBounds.bottom-window.scrollY-160};
         }
         function broomDisplayScale() {
             return isMobile ? Math.min(0.78,Math.max(0.53,width/640)) :
@@ -981,6 +1002,17 @@ document.addEventListener('DOMContentLoaded', () => {
         // Cache typography, ornamental borders and glow together at display resolution.
         let elegantDialogue = null;
         let elegantDialogueKey = '';
+        let whisperReadingLeft = null;
+        window.addEventListener('resize', () => { whisperReadingLeft = null; }, {passive:true});
+        function owlWhisperReadingLeft() {
+            if (whisperReadingLeft === null) {
+                const content = document.querySelector('.content-wrapper');
+                whisperReadingLeft = content && content.getBoundingClientRect ?
+                    content.getBoundingClientRect().left :
+                    Math.max(Math.min(295,Math.max(200,width*.17))+28,(width-1200)/2);
+            }
+            return whisperReadingLeft;
+        }
         const whisperFont = "'Cormorant Garamond', 'Baskerville', 'Georgia', serif";
         if (document.fonts) {
             Promise.all([
@@ -997,9 +1029,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const lines = wrapOwlWhisper(paint, message, boxWidth - inset * 2);
             const bodyTop = 24;
             const boxHeight = bodyTop + lines.length * lineHeight + 24;
-            surface.width = Math.ceil((boxWidth + pad * 2) * dpr);
-            surface.height = Math.ceil((boxHeight + pad * 2) * dpr);
-            paint.scale(dpr,dpr);
+            const textDensity = Math.max(dpr,window.devicePixelRatio || 1);
+            surface.width = Math.ceil((boxWidth + pad * 2) * textDensity);
+            surface.height = Math.ceil((boxHeight + pad * 2) * textDensity);
+            paint.scale(textDensity,textDensity);
             paint.translate(pad,pad);
             const shape = (x,y,w,h,r) => {
                 paint.beginPath();
@@ -1045,18 +1078,18 @@ document.addEventListener('DOMContentLoaded', () => {
                 'Did you know? I love experimenting around with different sorts of tea in my spare time: white tea, green tea, black tea, yellow tea, fruit teas, matcha—you name it! And also coffee. OOOOOH I LOVE COFFEE! Whoot fun!');
             const capTop = christmasCapTop(owl.y, compact ? 0.62 : 1);
             const availableHeight = Math.max(100, capTop - 96);
-            const key = `${width}|${height}|${compact}|${dpr}|${message}|${availableHeight}`;
+            const readingLeft = compact ? width : owlWhisperReadingLeft();
+            const key = `${width}|${height}|${compact}|${dpr}|${window.devicePixelRatio}|${readingLeft}|${message}|${availableHeight}`;
             if (!elegantDialogue || key !== elegantDialogueKey) {
-                let boxWidth = Math.min(compact ? 260 : 200, width - 28);
-                // Keep desktop whispers narrow enough for the owl's left gutter.
-                const maxWidth = compact ? Math.min(640, width - 28) : boxWidth;
-                let fontSize = compact ? 18 : 14;
+                let boxWidth = Math.min(260, compact ? width-28 : Math.max(100,readingLeft-54));
+                const maxWidth = compact ? Math.min(640,width-28) : boxWidth;
+                let fontSize = compact ? 18 : 16;
                 ctx.save();ctx.font=`500 ${fontSize}px ${whisperFont}`;
                 while (boxWidth < maxWidth &&
                     48 + wrapOwlWhisper(ctx,message,boxWidth-(compact ? 40 : 50)).length*Math.round(fontSize * 1.25) > availableHeight) {
                     boxWidth = Math.min(maxWidth,boxWidth+48);
                 }
-                while (fontSize > (compact ? 16 : 12) &&
+                while (fontSize > 16 &&
                     48 + wrapOwlWhisper(ctx,message,boxWidth-(compact ? 40 : 50)).length*Math.round(fontSize*1.25) > availableHeight) {
                     fontSize--;
                     ctx.font=`500 ${fontSize}px ${whisperFont}`;
@@ -1066,9 +1099,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 elegantDialogueKey=key;
             }
             const {surface,boxWidth,boxHeight,pad}=elegantDialogue;
-            const readingLeft = Math.max(Math.min(245,Math.max(170,width*0.14))+28,(width-1200)/2)+24;
-            const rightLimit = !compact && desktopSignpostActive ? readingLeft-18 : width-14;
-            const x=Math.max(14,Math.min(owl.x-boxWidth/2,rightLimit-boxWidth));
+            const x=Math.max(14,Math.min(owl.x-boxWidth/2,compact ? width-boxWidth-14 : readingLeft-boxWidth-40));
             const y=Math.max(14,capTop-boxHeight-12);
             ctx.save();ctx.globalAlpha=opacity;
             ctx.drawImage(surface,x-pad,y-pad,boxWidth+pad*2,boxHeight+pad*2);
@@ -1175,7 +1206,45 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.restore();
         }
 
+        // A small parchment tied beneath the perch, with a restrained hanging sway.
+        let moonflowerScroll = null, moonflowerScrollKey = '';
+        if (document.fonts) document.fonts.ready.then(() => { moonflowerScrollKey = ''; });
+        function drawHangingMoonflower(time, scale) {
+            const density=Math.max(dpr,window.devicePixelRatio || 1);
+            if (!moonflowerScroll || moonflowerScrollKey !== String(density)) {
+                moonflowerScrollKey=String(density);
+                moonflowerScroll=document.createElement('canvas');
+                moonflowerScroll.width=Math.ceil(180*density);moonflowerScroll.height=Math.ceil(125*density);
+                const p=moonflowerScroll.getContext('2d');p.scale(density,density);
+                const paper=p.createLinearGradient(10,12,168,117);
+                paper.addColorStop(0,'#e1ba7f');paper.addColorStop(.3,'#f1dab0');
+                paper.addColorStop(.75,'#ebcfa0');paper.addColorStop(1,'#c89b62');
+                p.fillStyle=paper;p.strokeStyle='#795731';p.lineWidth=1.2;
+                p.beginPath();p.moveTo(12,9);p.quadraticCurveTo(85,13,166,8);
+                p.lineTo(163,33);p.lineTo(168,37);p.lineTo(162,40);
+                p.quadraticCurveTo(166,78,163,112);p.lineTo(132,110);
+                p.lineTo(128,114);p.lineTo(124,111);p.quadraticCurveTo(63,117,13,112);
+                p.quadraticCurveTo(17,79,12,55);p.lineTo(16,51);p.lineTo(11,48);
+                p.closePath();p.fill();p.stroke();
+                p.strokeStyle='#a5814a55';p.lineWidth=.6;p.strokeRect(22,21,132,79);
+                p.fillStyle='#644a2c';
+                for(const x of [51,129]){p.beginPath();p.arc(x,18,2,0,Math.PI*2);p.fill();}
+                p.fillStyle='#35271d';p.textAlign='center';p.textBaseline='middle';
+                p.font="400 23px 'Great Vibes', 'Segoe Script', cursive";
+                p.fillText('My little Moonflower',89,48,128);
+                p.fillText('sleeps under the moon',89,79,128);
+            }
+            const sway=reducedMotion.matches?0:Math.sin(time*Math.PI*2/7800)*.012;
+            ctx.save();ctx.globalAlpha=1;
+            ctx.translate(owl.x,owl.y+49*scale);ctx.scale(scale,scale);ctx.rotate(sway);
+            ctx.strokeStyle='#77542f';ctx.lineWidth=1.4;
+            ctx.beginPath();ctx.moveTo(-37,0);ctx.lineTo(-39,31);
+            ctx.moveTo(37,-1);ctx.lineTo(39,31);ctx.stroke();
+            ctx.drawImage(moonflowerScroll,-90,13,180,125);ctx.restore();
+        }
+
         function animate(time) {
+            preparePhoneOwlLayer();
             if (reducedMotion.matches) time = 0;
 
             ctx.clearRect(0, 0, width, height);
@@ -1400,6 +1469,8 @@ document.addEventListener('DOMContentLoaded', () => {
             } // end visible moon
 
             // Cull only fully offscreen mobile artwork, retaining all visible detail.
+            const skyContext = ctx;
+            if (isMobile && phoneOwlContext) ctx = phoneOwlContext;
             const owlInView = !isMobile || (owl.y + 100 * owlScale > 0 && owl.y - 360 * owlScale < height);
             if (owlInView) {
             // Scale owl drawing for mobile: pivot around owl position
@@ -1697,8 +1768,13 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.restore();
 
             ctx.restore(); // end owlScale transform
+            const parchmentSkyContext = ctx;
+            if (phoneOwlContext) ctx = phoneOwlContext;
+            drawHangingMoonflower(time, owlScale);
+            ctx = parchmentSkyContext;
             drawFloatingCoffee(time, owlScale);
             } // end visible owl scene
+            ctx = skyContext;
 
             // Foreground flight: paint after the moon, outside the owl scale transform.
             drawBroom(time);
@@ -1713,6 +1789,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Dialogue cloud: shown on all screen sizes, adapted for mobile layout
             if (!isMobile && owl.dialogueOpacity > 0.015) {
+                // Paint the whisper after the scroll on the same foreground layer.
+                const dialogueSkyContext = ctx;
+                if (phoneOwlContext) ctx = phoneOwlContext;
+                ctx.save();
+                // Neither the bubble nor its glow may cross into the reading surface.
+                ctx.beginPath();ctx.rect(0,0,Math.max(0,owlWhisperReadingLeft()-8),height);ctx.clip();
                 let op = owl.dialogueOpacity;
 
                 if (!window.forceOwlDialogue) {
@@ -1935,6 +2017,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
 
                 }
+                ctx.restore();
+                ctx = dialogueSkyContext;
             } // end dialogue
 
 
