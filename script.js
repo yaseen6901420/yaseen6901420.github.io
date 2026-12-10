@@ -583,9 +583,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // The village artwork has an open sky above its roofline. Stars belong there.
         function villageSkyAlpha(x, y) {
-            const imageHeight = isMobile ? height * 0.78 : Math.min(height, width / 2);
-            const imageWidth = isMobile ? imageHeight * 2 : width;
+            const wideScene = !isMobile && width >= 2200 && width / height >= 2;
+            const sceneWidth = wideScene ? Math.min(2200,height*2) : width;
+            const imageHeight = isMobile ? height * 0.78 : wideScene ? Math.max(height,width/3.00000000) : Math.min(height, sceneWidth / 2);
+            const imageWidth = isMobile ? imageHeight * 2 : wideScene ? imageHeight*3.00000000 : sceneWidth;
             const imageLeft = (width - imageWidth) / 2;
+            if (wideScene && (x < imageLeft || x > imageLeft+imageWidth)) return 1;
             const imageX = Math.max(0, Math.min(1, (x - imageLeft) / imageWidth));
             const roofY = height - imageHeight + imageHeight * (0.17 + 0.12 * Math.sin(Math.PI * imageX));
             return Math.max(0, Math.min(1, (roofY - y) / (height * 0.07)));
@@ -610,7 +613,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!('Worker' in window) || !('OffscreenCanvas' in window) ||
                 !canvas.transferControlToOffscreen || !window.createImageBitmap) return;
             try {
-                starWorker = new Worker(new URL('assets/starfield-worker.js?v=winter-20261206', document.baseURI));
+                starWorker = new Worker(new URL('assets/starfield-worker.js?v=extended-village-20261210', document.baseURI));
                 starWorker.onerror = stopStarWorker;
                 starWorker.onmessage = async ({data}) => {
                     if (data.type === 'failed') { stopStarWorker(); return; }
@@ -847,25 +850,30 @@ document.addEventListener('DOMContentLoaded', () => {
         let branchCache = null;
         let branchCacheDensity = 0;
         let branchCacheMobile = null;
+        let branchCacheReach = 0;
         function drawCachedBranch(anchorX, anchorY, owlScale) {
             const density = dpr * owlScale;
-            if (!branchCache || branchCacheDensity !== density || branchCacheMobile !== isMobile) {
+            // Reach beyond the viewport edge even when the owl is centered on an ultrawide scene.
+            const leftReach = Math.max(1200,Math.ceil(anchorX/owlScale)+32);
+            const branchSpan = leftReach+260;
+            if (!branchCache || branchCacheDensity !== density || branchCacheMobile !== isMobile || branchCacheReach !== leftReach) {
                 branchCacheDensity = density;
                 branchCacheMobile = isMobile;
+                branchCacheReach = leftReach;
                 branchCache = document.createElement('canvas');
-                branchCache.width = Math.ceil(1460 * density);
+                branchCache.width = Math.ceil(branchSpan * density);
                 branchCache.height = Math.ceil(250 * density);
                 const paint = branchCache.getContext('2d');
                 paint.scale(density, density);
-                paint.translate(1205, 80);
+                paint.translate(leftReach+5, 80);
                 paint.save();
 
                 paint.fillStyle = isMobile ? '#88613e' : 'rgba(21, 13, 10, 0.95)';
                 paint.beginPath();
 
                 // Main branch top contour
-                paint.moveTo(0 - 1200, 0 + 110);
-                paint.quadraticCurveTo(0 - 500, 0 + 75, 0 - 120, 0 + 48);
+                paint.moveTo(-leftReach, 0 + 110);
+                paint.quadraticCurveTo(-leftReach*5/12, 0 + 75, 0 - 120, 0 + 48);
                 // Under claws
                 paint.quadraticCurveTo(0 - 40, 0 + 44, 0 + 40, 0 + 44);
                 // Tapering to the right
@@ -878,15 +886,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 // Lower contour of the main branch
                 paint.quadraticCurveTo(0 + 120, 0 + 48, 0 + 40, 0 + 52);
                 paint.quadraticCurveTo(0 - 40, 0 + 54, 0 - 120, 0 + 60);
-                paint.quadraticCurveTo(0 - 500, 0 + 95, 0 - 1200, 0 + 160);
+                paint.quadraticCurveTo(-leftReach*5/12, 0 + 95, -leftReach, 0 + 160);
                 paint.closePath();
                 paint.fill();
 
                 if (isMobile) {
                     // A warm moonlit rim separates the perch from the dark reading surface.
                     paint.strokeStyle='#e1c49b';paint.lineWidth=2.2;
-                    paint.beginPath();paint.moveTo(-1200,110);
-                    paint.quadraticCurveTo(-500,75,-120,48);
+                    paint.beginPath();paint.moveTo(-leftReach,110);
+                    paint.quadraticCurveTo(-leftReach*5/12,75,-120,48);
                     paint.quadraticCurveTo(-40,44,40,44);
                     paint.quadraticCurveTo(120,40,200,25);paint.stroke();
                 }
@@ -939,8 +947,8 @@ document.addEventListener('DOMContentLoaded', () => {
             
                 paint.restore();
             }
-            ctx.drawImage(branchCache, 0, 0, 1460 * branchCacheDensity,
-                250 * branchCacheDensity, anchorX - 1205, anchorY - 80, 1460, 250);
+            ctx.drawImage(branchCache, 0, 0, branchSpan * branchCacheDensity,
+                250 * branchCacheDensity, anchorX-leftReach-5, anchorY - 80, branchSpan, 250);
         }
 
         // Layout reads are only needed when the anchored card moves or changes size.
@@ -1163,14 +1171,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Place the moon in the top-left open sky, independently of the owl.
         function villageSceneLayout(viewWidth, viewHeight, signpostNavigation = false) {
-            const imageHeight = Math.min(viewHeight, viewWidth / 2);
+            const wideScene = viewWidth >= 2200 && viewWidth / viewHeight >= 2;
+            const sceneWidth = wideScene ? Math.min(2200,viewHeight*2) : viewWidth;
+            const sceneLeft = (viewWidth-sceneWidth)/2;
+            const imageHeight = Math.min(viewHeight, sceneWidth / 2);
             const chimneyY = viewHeight - imageHeight + imageHeight * 0.30;
             const moonR = Math.min(68, Math.max(26, (chimneyY - 112) / 2));
-            const moonX = Math.max(moonR + 20, Math.min(viewWidth * 0.12, 230));
+            const moonX = sceneLeft+Math.max(moonR + 20, Math.min(sceneWidth * 0.12, 230));
             const moonY = Math.max(84 + moonR + 8,
                 Math.min(viewHeight * 0.18, chimneyY - moonR - 20));
             // Raise the desktop perch to the chimneys, leaving room below the moon.
-            const owlX = Math.max(95, viewWidth * 0.10);
+            const owlX = sceneLeft+Math.max(95, sceneWidth * 0.10);
             const owlY = Math.max(chimneyY + 70, moonY + moonR + 105);
             return {moonX, moonY, moonR, owlX, owlY};
         }
